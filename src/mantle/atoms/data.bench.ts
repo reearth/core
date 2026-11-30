@@ -22,6 +22,9 @@ const features10k = Array.from({ length: 10_000 }, (_, i) => makeFeature(i));
 const deleteIds100 = Array.from({ length: 100 }, (_, i) => `f${i * 100}`);
 const deleteIds1k = Array.from({ length: 1_000 }, (_, i) => `f${i * 10}`);
 
+// Note: these are micro-benchmarks of the filter pattern itself (Array.includes vs Set.has),
+// not a full end-to-end bench of the deleteAll atom. They show the algorithmic difference
+// without the overhead of jotai store setup and cache seeding.
 describe("feature deletion filter — Array.includes vs Set.has (P3-1)", () => {
   bench("delete 100 from 10k — Array.includes (baseline)", () => {
     features10k.filter(g => !deleteIds100.includes(g.id));

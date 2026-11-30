@@ -98,6 +98,10 @@ describe("evalSimpleLayer — baseline throughput", () => {
 // ran JSON.stringify on every expression even when defines was empty.
 // ---------------------------------------------------------------------------
 describe("evalSimpleLayer — empty defines fast path (P3-2)", () => {
+  bench("10k features × 10 expr — defines: undefined", async () => {
+    await evalSimpleLayer(e10, makeCtx(f10k));
+  });
+
   bench("10k features × 10 expr — defines: {}", async () => {
     await evalSimpleLayer(e10WithEmptyDefines, makeCtx(f10k));
   });
