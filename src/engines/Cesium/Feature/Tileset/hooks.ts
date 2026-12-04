@@ -63,6 +63,7 @@ import {
   getTag,
 } from "../utils";
 
+import { getModelStyleColor } from "./modelStyleColor";
 import { TilesetFeatureIndex } from "./TilesetFeatureIndex";
 import { useClippingBox } from "./useClippingBox";
 import { useDrawClipping } from "./useDrawClipping";
@@ -271,7 +272,14 @@ const useFeature = ({
             raw.style = new Cesium3DTileStyle(
               // TODO: Convert value if it's necessary
               MODEL_STYLE_PROPERTIES.reduce((res, { name, convert }) => {
-                const val = convertStyle(style?.[name as keyof typeof style], convert);
+                const val =
+                  name === "color"
+                    ? getModelStyleColor(
+                        style?.color,
+                        layer["3dtiles"]?.selectedFeatureColor,
+                        isFeatureSelected,
+                      )
+                    : convertStyle(style?.[name as keyof typeof style], convert);
                 if (val === undefined) return res;
                 return { ...res, [name]: val };
               }, {}),
