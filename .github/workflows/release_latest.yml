@@ -13,7 +13,7 @@ jobs:
   release:
     permissions:
       contents: write
-    uses: reearth/core/.github/workflows/npm_release.yml@e7d30c2d0f21c8d019dc16424fd4ee32b648d674 # alpha
+    uses: reearth/core/.github/workflows/npm_release.yml@fa8c2d95ca1083f88eb95c6548d11b659a5f8472 # alpha
     with:
       branch: main
       tag: latest
