@@ -186,6 +186,23 @@ const convertStyle = (val: any, convert: StyleProperty["convert"]) => {
   return val;
 };
 
+// TODO: Convert value if it's necessary
+const buildModelStyle = (
+  style: ComputedFeature["3dtiles"] | undefined,
+  selectedFeatureColor: unknown,
+  isFeatureSelected: boolean | undefined,
+) =>
+  new Cesium3DTileStyle(
+    MODEL_STYLE_PROPERTIES.reduce((res, { name, convert }) => {
+      const val =
+        name === "color"
+          ? getModelStyleColor(style?.color, selectedFeatureColor, isFeatureSelected)
+          : convertStyle(style?.[name as keyof typeof style], convert);
+      if (val === undefined) return res;
+      return { ...res, [name]: val };
+    }, {}),
+  );
+
 const useFeature = ({
   id,
   tilesetRef,
@@ -269,20 +286,10 @@ const useFeature = ({
           }
 
           if ("style" in raw) {
-            raw.style = new Cesium3DTileStyle(
-              // TODO: Convert value if it's necessary
-              MODEL_STYLE_PROPERTIES.reduce((res, { name, convert }) => {
-                const val =
-                  name === "color"
-                    ? getModelStyleColor(
-                        style?.color,
-                        layer["3dtiles"]?.selectedFeatureColor,
-                        isFeatureSelected,
-                      )
-                    : convertStyle(style?.[name as keyof typeof style], convert);
-                if (val === undefined) return res;
-                return { ...res, [name]: val };
-              }, {}),
+            raw.style = buildModelStyle(
+              style,
+              layer["3dtiles"]?.selectedFeatureColor,
+              isFeatureSelected,
             );
           }
         }
@@ -321,8 +328,13 @@ const useFeature = ({
           featureId: feature.feature.id,
         });
 
-        if (batchId != null && shouldUseFeatureIndex) {
-          featureIndex.addFeature(content, batchId, feature.feature.id);
+        if (shouldUseFeatureIndex) {
+          if (batchId != null) {
+            featureIndex.addFeature(content, batchId, feature.feature.id);
+          } else if (feature.raw instanceof Model) {
+            // Tiles without a batch table have no batchId, so index the model itself.
+            featureIndex.addModel(content, feature.raw, feature.feature.id);
+          }
         }
 
         await attachComputedFeature(feature);
@@ -662,6 +674,17 @@ export const useHooks = ({
 
   useEffect(() => {
     if (!tilesetRef.current || !shouldUseFeatureIndex || !isTilesetReady) return;
+    // Without a batch table the feature is a `Model`, and Cesium writes its style color back to
+    // `Model.color` on every update. Styles aren't recomputed on selection in this path, so
+    // rebuild the style here to keep the selected color.
+    const restyleModel = (f: InternalCesium3DTileFeature, isFeatureSelected: boolean) => {
+      if (!("style" in f)) return;
+      f.style = buildModelStyle(
+        getTag(f)?.computedFeature?.["3dtiles"],
+        selectedFeatureColorRef.current,
+        isFeatureSelected,
+      );
+    };
     Object.assign(tilesetRef.current, {
       onSelectFeature: (f: Cesium3DTileFeature) => {
         const tag = getTag(f);
@@ -672,6 +695,7 @@ export const useHooks = ({
         if (selectedFeatureColorRef.current) {
           f.color = toColor(selectedFeatureColorRef.current) ?? f.color;
         }
+        restyleModel(f, true);
       },
       onUnselectFeature: (f: Cesium3DTileFeature) => {
         const tag = getTag(f);
@@ -681,6 +705,7 @@ export const useHooks = ({
           );
         }
         f.color = selectedFeatureColorMap.get(tag?.featureId ?? "") ?? DEFAULT_FEATURE_COLOR;
+        restyleModel(f, false);
       },
     });
   }, [selectedFeatureColorMap, featureIndex, shouldUseFeatureIndex, isTilesetReady]);
