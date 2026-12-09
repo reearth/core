@@ -2,7 +2,7 @@ import type { Feature as GeoJSONFeature, Point } from "geojson";
 
 import type { Data, DataRange, Feature } from "../types";
 
-import { f, FetchOptions, generateRandomString } from "./utils";
+import { f, FetchOptions, generateRandomString, isValidLatitude, isValidLongitude } from "./utils";
 
 export async function fetchCSV(
   data: Data,
@@ -77,6 +77,16 @@ const SUPPORTED_COORDINATES = {
   height: 2,
 } as const;
 
+// Height has no range, but must still be finite.
+const COORDINATE_VALIDATORS: Record<
+  (typeof SUPPORTED_COORDINATES)[keyof typeof SUPPORTED_COORDINATES],
+  (value: number) => boolean
+> = {
+  [SUPPORTED_COORDINATES.lng]: isValidLongitude,
+  [SUPPORTED_COORDINATES.lat]: isValidLatitude,
+  [SUPPORTED_COORDINATES.height]: Number.isFinite,
+};
+
 const setCoordinatesToPointGeometry = (
   geometry: Point | null,
   value: any,
@@ -87,7 +97,7 @@ const setCoordinatesToPointGeometry = (
     return null;
   }
   const coordinate = Number(value);
-  if (isNaN(coordinate) || (typeof value !== "number" && !value)) {
+  if ((typeof value !== "number" && !value) || !COORDINATE_VALIDATORS[coordIdx](coordinate)) {
     return optional ? geometry : null;
   }
   geometry.coordinates[coordIdx] = coordinate;

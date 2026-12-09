@@ -1,5 +1,7 @@
 import { expect, test, vi } from "vitest";
 
+import type { Feature } from "../types";
+
 import { fetchCSV } from "./csv";
 import * as Utils from "./utils";
 
@@ -354,8 +356,8 @@ test("invalid parameters", async () => {
 1,abc,1,10
 ,2,,20
 3,,,30
-4,100,100,abc
-5,200,200,50
+4,100,50,abc
+5,120,60,50
 `,
     } as Response;
   });
@@ -400,7 +402,7 @@ test("invalid parameters", async () => {
       id: "4",
       geometry: {
         type: "Point",
-        coordinates: [100, 100],
+        coordinates: [100, 50],
       },
       properties: {},
       range: undefined,
@@ -410,11 +412,50 @@ test("invalid parameters", async () => {
       id: "5",
       geometry: {
         type: "Point",
-        coordinates: [200, 200, 50],
+        coordinates: [120, 60, 50],
       },
       properties: {},
       range: undefined,
     },
+  ]);
+});
+
+test("non-finite and out-of-range coordinates", async () => {
+  const fetchDataMock = vi.spyOn(Utils, "f");
+  fetchDataMock.mockImplementation(async () => {
+    return {
+      text: async () => `id,lng,lat,height
+1,Infinity,1,10
+2,1,-Infinity,10
+3,999,1,10
+4,1,91,10
+5,-181,1,10
+6,180,-90,Infinity
+7,-180,90,10
+`,
+    } as Response;
+  });
+
+  const features = await fetchCSV({
+    type: "csv",
+    url: "http://example.com",
+    csv: {
+      idColumn: "id",
+      latColumn: "lat",
+      lngColumn: "lng",
+      heightColumn: "height",
+      noHeader: false,
+    },
+  });
+
+  expect((features as Feature[]).map(f => [f.id, f.geometry])).toEqual([
+    ["1", undefined],
+    ["2", undefined],
+    ["3", undefined],
+    ["4", undefined],
+    ["5", undefined],
+    ["6", { type: "Point", coordinates: [180, -90] }],
+    ["7", { type: "Point", coordinates: [-180, 90, 10] }],
   ]);
 });
 
