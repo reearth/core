@@ -79,29 +79,38 @@ export default function Polygon({
     isEqual,
   );
 
-  const strokes = useMemo(
-    () =>
-      coordiantes && stroke && !disableWorkaround
-        ? coordiantes.flatMap(hole => [
-            // bottom
-            hole.map(c => Cartesian3.fromDegrees(c[0], c[1], c[2] ?? height)),
-            ...(extrudedHeight
-              ? [
-                  // top
-                  hole.map(c => Cartesian3.fromDegrees(c[0], c[1], extrudedHeight)),
-                  // vertical
-                  ...hole
-                    .slice(0, -1)
-                    .map(c => [
-                      Cartesian3.fromDegrees(c[0], c[1], height ?? 0),
-                      Cartesian3.fromDegrees(c[0], c[1], extrudedHeight),
-                    ]),
-                ]
-              : []),
-          ])
-        : [],
-    [coordiantes, stroke, disableWorkaround, height, extrudedHeight],
-  );
+  const strokes = useMemo(() => {
+    if (!coordiantes || !stroke || disableWorkaround) return [];
+    // The fill doesn't use perPositionHeight, so Cesium ignores coordinate heights and puts the base at `height`.
+    const baseHeight = height ?? 0;
+    // Cesium offsets only the base by the terrain height, so only the bottom ring follows the ground.
+    // A relative non-zero height can't be matched without sampling terrain, so it's drawn as an absolute height.
+    const clampBottom = hr === "clamp" || (hr === "relative" && !baseHeight);
+    return coordiantes.flatMap(hole => [
+      // bottom
+      {
+        positions: hole.map(c => Cartesian3.fromDegrees(c[0], c[1], baseHeight)),
+        clampToGround: clampBottom,
+      },
+      ...(extrudedHeight
+        ? [
+            // top
+            {
+              positions: hole.map(c => Cartesian3.fromDegrees(c[0], c[1], extrudedHeight)),
+              clampToGround: false,
+            },
+            // vertical
+            ...hole.slice(0, -1).map(c => ({
+              positions: [
+                Cartesian3.fromDegrees(c[0], c[1], baseHeight),
+                Cartesian3.fromDegrees(c[0], c[1], extrudedHeight),
+              ],
+              clampToGround: false,
+            })),
+          ]
+        : []),
+    ]);
+  }, [coordiantes, stroke, disableWorkaround, height, hr, extrudedHeight]);
 
   const memoStrokeColor = useMemo(
     () => (stroke ? toColor(strokeColor) : undefined),
@@ -162,11 +171,11 @@ export default function Polygon({
         />
       </EntityExt>
       {/* workaround */}
-      {strokes?.map((p, i) => (
+      {strokes?.map((s, i) => (
         <Entity key={i} id={`${id}-stroke${i}`}>
           <PolylineGraphics
-            positions={p}
-            clampToGround={hr == "clamp" || hr == "relative"}
+            positions={s.positions}
+            clampToGround={s.clampToGround}
             width={strokeWidth}
             material={memoStrokeColor}
             shadows={shadowMode(shadows)}
