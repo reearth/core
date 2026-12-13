@@ -206,6 +206,8 @@ export type Cesium3DTilesAppearance = {
   showWireframe?: boolean;
   showBoundingVolume?: boolean;
   cacheBytes?: number;
+  // Lets clamp/relative height references use this tileset's surface. Also enables camera collision against it, at a performance cost.
+  enableCollision?: boolean;
 };
 
 export type LegacyPhotooverlayAppearance = {
