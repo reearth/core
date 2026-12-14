@@ -96,6 +96,10 @@ const setCoordinatesToPointGeometry = (
   if (geometry === null) {
     return null;
   }
+  // Number(" ") is 0, so reject blank strings explicitly.
+  if (typeof value === "string" && value.trim() === "") {
+    return optional ? geometry : null;
+  }
   const coordinate = Number(value);
   if ((typeof value !== "number" && !value) || !COORDINATE_VALIDATORS[coordIdx](coordinate)) {
     return optional ? geometry : null;
@@ -197,7 +201,7 @@ const makeFeature = (value: CSVGeoJSONFeature, range: DataRange | undefined): Fe
 
 const filterNumericString = (input: string): number | string => {
   const parsed = Number(input);
-  if (isNaN(parsed) || input === "") {
+  if (isNaN(parsed) || input.trim() === "") {
     return input;
   }
   return parsed;
