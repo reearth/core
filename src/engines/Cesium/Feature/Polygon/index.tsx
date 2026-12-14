@@ -18,6 +18,8 @@ import {
   getTag,
 } from "../utils";
 
+import { computeStrokes } from "./utils";
+
 export type Props = FeatureProps<Property> & {
   disableWorkaround?: boolean;
 };
@@ -79,38 +81,13 @@ export default function Polygon({
     isEqual,
   );
 
-  const strokes = useMemo(() => {
-    if (!coordiantes || !stroke || disableWorkaround) return [];
-    // The fill doesn't use perPositionHeight, so Cesium ignores coordinate heights and puts the base at `height`.
-    const baseHeight = height ?? 0;
-    // Cesium offsets only the base by the terrain height, so only the bottom ring follows the ground.
-    // A relative non-zero height can't be matched without sampling terrain, so it's drawn as an absolute height.
-    const clampBottom = hr === "clamp" || (hr === "relative" && !baseHeight);
-    return coordiantes.flatMap(hole => [
-      // bottom
-      {
-        positions: hole.map(c => Cartesian3.fromDegrees(c[0], c[1], baseHeight)),
-        clampToGround: clampBottom,
-      },
-      ...(extrudedHeight
-        ? [
-            // top
-            {
-              positions: hole.map(c => Cartesian3.fromDegrees(c[0], c[1], extrudedHeight)),
-              clampToGround: false,
-            },
-            // vertical
-            ...hole.slice(0, -1).map(c => ({
-              positions: [
-                Cartesian3.fromDegrees(c[0], c[1], baseHeight),
-                Cartesian3.fromDegrees(c[0], c[1], extrudedHeight),
-              ],
-              clampToGround: false,
-            })),
-          ]
-        : []),
-    ]);
-  }, [coordiantes, stroke, disableWorkaround, height, hr, extrudedHeight]);
+  const strokes = useMemo(
+    () =>
+      coordiantes && stroke && !disableWorkaround
+        ? computeStrokes(coordiantes, { height, extrudedHeight, heightReference: hr, fill })
+        : [],
+    [coordiantes, stroke, disableWorkaround, height, hr, extrudedHeight, fill],
+  );
 
   const memoStrokeColor = useMemo(
     () => (stroke ? toColor(strokeColor) : undefined),
