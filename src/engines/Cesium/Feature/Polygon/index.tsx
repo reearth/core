@@ -18,6 +18,8 @@ import {
   getTag,
 } from "../utils";
 
+import { computeStrokes } from "./utils";
+
 export type Props = FeatureProps<Property> & {
   disableWorkaround?: boolean;
 };
@@ -82,25 +84,9 @@ export default function Polygon({
   const strokes = useMemo(
     () =>
       coordiantes && stroke && !disableWorkaround
-        ? coordiantes.flatMap(hole => [
-            // bottom
-            hole.map(c => Cartesian3.fromDegrees(c[0], c[1], c[2] ?? height)),
-            ...(extrudedHeight
-              ? [
-                  // top
-                  hole.map(c => Cartesian3.fromDegrees(c[0], c[1], extrudedHeight)),
-                  // vertical
-                  ...hole
-                    .slice(0, -1)
-                    .map(c => [
-                      Cartesian3.fromDegrees(c[0], c[1], height ?? 0),
-                      Cartesian3.fromDegrees(c[0], c[1], extrudedHeight),
-                    ]),
-                ]
-              : []),
-          ])
+        ? computeStrokes(coordiantes, { height, extrudedHeight, heightReference: hr, fill })
         : [],
-    [coordiantes, stroke, disableWorkaround, height, extrudedHeight],
+    [coordiantes, stroke, disableWorkaround, height, hr, extrudedHeight, fill],
   );
 
   const memoStrokeColor = useMemo(
@@ -162,11 +148,11 @@ export default function Polygon({
         />
       </EntityExt>
       {/* workaround */}
-      {strokes?.map((p, i) => (
+      {strokes?.map((s, i) => (
         <Entity key={i} id={`${id}-stroke${i}`}>
           <PolylineGraphics
-            positions={p}
-            clampToGround={hr == "clamp" || hr == "relative"}
+            positions={s.positions}
+            clampToGround={s.clampToGround}
             width={strokeWidth}
             material={memoStrokeColor}
             shadows={shadowMode(shadows)}

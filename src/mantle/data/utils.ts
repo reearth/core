@@ -19,3 +19,12 @@ export function isDefined<T>(value: T | undefined | null): value is T {
 export function convertToCoordinates(coordinates: string) {
   return coordinates.split(" ").map(coord => parseFloat(coord));
 }
+
+// WGS84 longitude/latitude must be finite and within [-180, 180] / [-90, 90].
+export function isValidLongitude(value: number): boolean {
+  return Number.isFinite(value) && value >= -180 && value <= 180;
+}
+
+export function isValidLatitude(value: number): boolean {
+  return Number.isFinite(value) && value >= -90 && value <= 90;
+}

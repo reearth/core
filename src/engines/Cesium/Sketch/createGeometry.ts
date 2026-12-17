@@ -1,4 +1,10 @@
-import { Cartesian3, Cartographic, Math as CesiumMath, type Ellipsoid } from "@cesium/engine";
+import {
+  Cartesian3,
+  Cartographic,
+  EllipsoidGeodesic,
+  Math as CesiumMath,
+  type Ellipsoid,
+} from "@cesium/engine";
 import ellipse from "@turf/ellipse";
 import { lineString, polygon, point } from "@turf/helpers";
 import { type LineString, type MultiPolygon, type Polygon, type Point } from "geojson";
@@ -6,8 +12,10 @@ import { type LineString, type MultiPolygon, type Polygon, type Point } from "ge
 import { type SketchType } from "../../../Map/Sketch/types";
 
 const cartographicScratch = new Cartographic();
+const cartographicScratch2 = new Cartographic();
 const cartesianScratch1 = new Cartesian3();
 const cartesianScratch2 = new Cartesian3();
+const geodesicScratch = new EllipsoidGeodesic();
 
 function createPoint(
   controlPoints: readonly Cartesian3[],
@@ -40,16 +48,29 @@ function createCircle(
   if (controlPoints.length !== 2) {
     return;
   }
-  const radius = Cartesian3.distance(controlPoints[0], controlPoints[1]);
-  if (radius === 0) {
-    return;
-  }
   try {
     const cartographic = Cartographic.fromCartesian(
       controlPoints[0],
       ellipsoid,
       cartographicScratch,
     );
+    // Measure the radius along the ellipsoid surface, ignoring height, to match
+    // the distance shown while drawing and the flat circle that is saved.
+    // The geodesic's ellipsoid is fixed at construction, so reuse the WGS84 scratch only when no
+    // other ellipsoid is given. createGeometry runs on every pointer move while drawing.
+    const geodesic = ellipsoid
+      ? new EllipsoidGeodesic(undefined, undefined, ellipsoid)
+      : geodesicScratch;
+    geodesic.setEndPoints(
+      cartographic,
+      Cartographic.fromCartesian(controlPoints[1], ellipsoid, cartographicScratch2),
+    );
+    const radius = geodesic.surfaceDistance;
+    // Points with the same lon/lat at different heights leave a tiny non-zero radius from
+    // floating-point noise, which turf can't turn into a valid ring.
+    if (!radius || radius < CesiumMath.EPSILON7) {
+      return;
+    }
     const feature = ellipse(
       [CesiumMath.toDegrees(cartographic.longitude), CesiumMath.toDegrees(cartographic.latitude)],
       radius,

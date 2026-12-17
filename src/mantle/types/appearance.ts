@@ -206,6 +206,12 @@ export type Cesium3DTilesAppearance = {
   showWireframe?: boolean;
   showBoundingVolume?: boolean;
   cacheBytes?: number;
+  /**
+   * Lets clamp/relative height references use this tileset's surface.
+   * Also blocks the camera from entering the tileset unless `camera.allowEnterGround` is true, and has a performance cost on dense tilesets.
+   * Changing it at runtime applies as tiles reload, so clamped features may not move until the camera moves.
+   */
+  enableCollision?: boolean;
 };
 
 export type LegacyPhotooverlayAppearance = {
