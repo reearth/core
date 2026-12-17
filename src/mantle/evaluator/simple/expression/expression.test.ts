@@ -34,6 +34,19 @@ describe("replaceDefines", () => {
     });
     expect(result).toBe("(東京都渋谷区) ((5)人)");
   });
+
+  test("returns expression unchanged for empty defines", () => {
+    expect(replaceDefines("${a} + 1", {})).toBe("${a} + 1");
+  });
+
+  test("empty defines do not poison the placeholder regex cache", () => {
+    replaceDefines("${MAXH} > 1", {});
+    expect(replaceDefines("${MAXH} > 1", { MAXH: "5" })).toBe("(5) > 1");
+  });
+
+  test("returns expression unchanged for null defines", () => {
+    expect(replaceDefines("${a} + 1", null)).toBe("${a} + 1");
+  });
 });
 
 describe("removeBackslashes", () => {
