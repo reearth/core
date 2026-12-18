@@ -26,3 +26,6 @@ storybook-static
 .DS_Store
 *storybook.log
 *.env
+e2e/results/
+test-results/
+playwright-report/

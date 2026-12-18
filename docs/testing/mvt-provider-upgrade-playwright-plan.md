@@ -12,8 +12,8 @@ Purpose: after `@reearth/cesium-mvt-imagery-provider` is bumped (1.6.2 → 1.6.3
 
 1. **Deterministic tiles.** Mock the tile URL with `page.route()` and serve fixture `.mvt` files saved under `e2e/fixtures/mvt/` (polygon, line, point, multi-layer, `jsonProperties` attribute). The PLATEAU CDN is used only in the smoke test, so a network failure does not mask a regression.
 2. **Observe the result two ways.**
-   - Pixels: read the Cesium canvas (`page.screenshot` / `canvas.toDataURL`) at fixed camera positions and compare with a tolerance, or sample specific pixels for fill colors.
-   - State: expose `viewer.imageryLayers` through a test hook in `example/` (e.g. `window.__viewer`, test builds only) to assert layer count, order, `alpha`, `show`, tag, and request URLs.
+   - Pixels: `page.screenshot` at a fixed camera, sampling 5x5 pixels at projected feature positions.
+   - State: Core already exposes the Cesium viewer as `window.REEARTH_E2E_CESIUM_VIEWER` when `window.REEARTH_E2E_ACCESS_TOKEN` is set (`src/e2eConfig.ts`), so no new production hook is needed. The harness (`e2e/harness/`) adds `window.__harness` for layers, camera, projection, selection and credits.
 3. **Fixed camera and window size** (e.g. 1280×720, `flyTo` disabled, `requestRenderMode` settled before capture). Wait for `viewer.scene.globe.tilesLoaded` and the imagery request queue to be idle.
 4. **Run twice.** Baseline: `core` with provider 1.6.2 (current `main`). Candidate: `core` with 1.6.3 (published, or `pnpm link` / tarball from the provider PR). Keep both screenshot sets and diff them. Real GPU, headed Chrome, same as the U002 suite in the Next PoC; not in CI.
 
@@ -41,6 +41,26 @@ Purpose: after `@reearth/cesium-mvt-imagery-provider` is bumped (1.6.2 → 1.6.3
 | 18 | Unmount | Remove the layer from the scene | `imageryLayers.length` back to baseline; no worker left running |
 | 19 | Package consumption | `pnpm build` in `core` and load the built bundle | Bundle imports `@reearth/cesium-mvt-imagery-provider` without error (guards the new `dist` output) |
 | 20 | Visualizer integration | `reearth-visualizer/web` with the new `@reearth/core`, one project with an MVT layer in the Editor and the Published page | Same as scenario 1; run once before releasing |
+
+## How to run
+
+```
+pnpm exec playwright install chrome   # once, or use the system Chrome
+E2E_LABEL=baseline  pnpm test:mvt-e2e   # with the current provider (1.6.2)
+# bump @reearth/cesium-mvt-imagery-provider (or install the packed tarball), clear node_modules/.vite
+E2E_LABEL=candidate pnpm test:mvt-e2e
+node e2e/mvt/compare.mjs baseline candidate
+```
+
+Results (JSON observations and screenshots) go to `e2e/results/<label>/` and are not committed.
+
+## Local results (2026-12-18, provider 1.6.2 vs the locally packed 1.6.3)
+
+- Baseline 1.6.2: 18 of 18 passed. Candidate 1.6.3 (`lodash-es` 4.18.1, `protocol-buffers-schema` 3.6.1, verified in `node_modules`): 18 of 18 passed.
+- `compare.mjs baseline candidate`: 42 files (18 JSON observations, 24 screenshots), 0 differences. The comparer was checked to flag a deliberately swapped screenshot.
+- Candidate also: `tsc --noEmit` clean, `pnpm build` ok, `vitest` 34 files / 220 tests passed.
+- Not covered yet: scenario 1 (real PLATEAU data) and scenario 20 (Visualizer integration). Scenario 19 is covered only by `pnpm build` succeeding, not by loading the built bundle.
+- Observed on both versions (not caused by the upgrade): `minimumLevel` is slow (about 24 s to settle with `minimumLevel` 10), and `minimumLevel` 12 with `maximumLevel` 14 crashed the Chrome tab once during development. Scenario 9b records the slow case only.
 
 ## Execution plan
 
