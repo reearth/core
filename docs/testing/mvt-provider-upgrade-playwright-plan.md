@@ -50,16 +50,28 @@ E2E_LABEL=baseline  pnpm test:mvt-e2e   # with the current provider (1.6.2)
 # bump @reearth/cesium-mvt-imagery-provider (or install the packed tarball), clear node_modules/.vite
 E2E_LABEL=candidate pnpm test:mvt-e2e
 node e2e/mvt/compare.mjs baseline candidate
+# production build of the harness (bundled worker):
+E2E_PROD=1 E2E_LABEL=prod-candidate pnpm test:mvt-e2e   # after `pnpm exec vite build -c vite.config.e2e-prod.ts`
 ```
 
 Results (JSON observations and screenshots) go to `e2e/results/<label>/` and are not committed.
 
-## Local results (2026-12-18, provider 1.6.2 vs the locally packed 1.6.3)
+## Local results (2026-12-21)
 
-- Baseline 1.6.2: 18 of 18 passed. Candidate 1.6.3 (`lodash-es` 4.18.1, `protocol-buffers-schema` 3.6.1, verified in `node_modules`): 18 of 18 passed.
-- `compare.mjs baseline candidate`: 42 files (18 JSON observations, 24 screenshots), 0 differences. The comparer was checked to flag a deliberately swapped screenshot.
-- Candidate also: `tsc --noEmit` clean, `pnpm build` ok, `vitest` 34 files / 220 tests passed.
-- Not covered yet: scenario 1 (real PLATEAU data) and scenario 20 (Visualizer integration). Scenario 19 is covered only by `pnpm build` succeeding, not by loading the built bundle.
+Provider 1.6.2 (baseline) vs 1.6.3 built from `reearth-cesium-mvt-imagery-provider` with the security fixes and the full dev-tooling update (`vite` 6.4.6, `vite-plugin-dts` 4.5.4, dev `cesium` 1.148.1, `lodash-es` 4.18.1, `protocol-buffers-schema` 3.6.1):
+
+| Run | Result | Comparison with baseline |
+|---|---|---|
+| Dev server, baseline 1.6.2 | 18 of 18 passed | - |
+| Dev server, 1.6.3 | 18 of 18 passed | 42 files, 0 differences |
+| Production build, 1.6.2 (`E2E_PROD=1`) | 18 of 18 passed | - |
+| Production build, 1.6.3 (`E2E_PROD=1`) | 18 of 18 passed | 42 files, 0 differences |
+
+- The production run matters because the 1.6.3 bundle no longer inlines the worker as a base64 `data:` URL, so the worker is loaded differently. Scenario 16 passes in both runs and sees a worker.
+- Also with 1.6.3: `tsc --noEmit` clean, `pnpm build` ok, `vitest` 34 files / 220 tests passed.
+- The comparer was checked to flag a deliberately swapped screenshot.
+- Not covered: scenario 1 (real PLATEAU data) and scenario 20 (Visualizer integration). Scenario 19 is covered by `pnpm build` and by the production-build run, not by loading the published npm package.
+- The production build needs a stub for Node's `stream` (`e2e/harness/stream-stub.ts`) because `csv-parse` in Core imports it. This also happens with 1.6.2, so it is not caused by the upgrade.
 - Observed on both versions (not caused by the upgrade): `minimumLevel` is slow (about 24 s to settle with `minimumLevel` 10), and `minimumLevel` 12 with `maximumLevel` 14 crashed the Chrome tab once during development. Scenario 9b records the slow case only.
 
 ## Execution plan
