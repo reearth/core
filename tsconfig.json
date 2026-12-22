@@ -26,6 +26,6 @@
     "noFallthroughCasesInSwitch": true,
     "pretty": true
   },
-  "include": ["src", "example"],
+  "include": ["src", "example", "e2e"],
   "references": [{ "path": "./tsconfig.node.json" }],
 }
